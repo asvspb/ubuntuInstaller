@@ -882,11 +882,12 @@ clean_tmp_all()   { [ "$CLEAN_TMP" = "1" ] && cleanup_tmp_path "/tmp" "$TMP_MAX_
 clean_vartmp_all(){ [ "$CLEAN_VARTMP" = "1" ] && cleanup_tmp_path "/var/tmp" "$VARTMP_MAX_AGE_DAYS"; }
 
 human() { numfmt --to=iec --suffix=B 2>/dev/null; }
-free_bytes() { df -B1 --output=avail / | tail -1 | tr -d ' '; }
+free_bytes() { df -B1 --output=avail "${1:-/}" | tail -1 | tr -d ' '; }
 
 log "Начало. Размер $CACHE_DIR = $(size_of "$CACHE_DIR")"
-BEFORE_FREE=$(free_bytes)
-log "Свободно ДО: $(printf "%s" "$BEFORE_FREE" | human)"
+BEFORE_FREE=$(free_bytes /)
+BEFORE_FREE_HOME=$(free_bytes "$HOME")
+log "Свободно ДО: корень / = $(printf "%s" "$BEFORE_FREE" | human); $HOME = $(printf "%s" "$BEFORE_FREE_HOME" | human)"
 
 # Основные чистки
 clean_pip
@@ -941,10 +942,6 @@ vacuum_sqlite
 # Очистить корзину, чтобы фактически освободить место
 [ "$EMPTY_TRASH" = "1" ] && empty_trash
 
-AFTER_FREE=$(free_bytes)
-DELTA=$(( AFTER_FREE - BEFORE_FREE ))
-log "Свободно ПОСЛЕ: $(printf "%s" "$AFTER_FREE" | human) (Δ=$(printf "%s" "$DELTA" | human))"
-
 show_home_summary
 
 # Дополнительно мелкие кэши (если есть)
@@ -960,4 +957,11 @@ if command -v fstrim >/dev/null 2>&1; then
 fi
 
 log "Готово. Размер $CACHE_DIR = $(size_of "$CACHE_DIR")"
+
+# Итоговый замер свободного места — в самом конце, после всех чисток и TRIM
+AFTER_FREE=$(free_bytes /)
+AFTER_FREE_HOME=$(free_bytes "$HOME")
+DELTA=$(( AFTER_FREE - BEFORE_FREE ))
+DELTA_HOME=$(( AFTER_FREE_HOME - BEFORE_FREE_HOME ))
+log "Свободно ПОСЛЕ: корень / = $(printf "%s" "$AFTER_FREE" | human) (Δ=$(printf "%s" "$DELTA" | human)); $HOME = $(printf "%s" "$AFTER_FREE_HOME" | human) (Δ=$(printf "%s" "$DELTA_HOME" | human))"
 
